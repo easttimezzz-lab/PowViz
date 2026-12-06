@@ -5,8 +5,10 @@ import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
+import android.content.pm.PackageInfo;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.net.Uri;
 import android.os.BatteryManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -17,6 +19,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
@@ -28,6 +31,13 @@ import java.util.Locale;
 public class MainActivity extends Activity {
 
     private static final String ACTION_CONFIG = "com.aicode.powerbar.CONFIG";
+    private static final String REPO_URL = "https://github.com/easttimezzz-lab/PowViz";
+
+    private static final int BG = 0xFFF5F6F7;
+    private static final int CARD = 0xFFFFFFFF;
+    private static final int TEXT = 0xFF1A1A1A;
+    private static final int TEXT_GRAY = 0xFF999999;
+    private static final int LINE = 0xFFF0F0F0;
 
     private TextView statusText;
     private Switch enableSwitch;
@@ -103,27 +113,27 @@ public class MainActivity extends Activity {
 
     private void buildUi() {
         ScrollView scroll = new ScrollView(this);
-        scroll.setBackgroundColor(0xFFFFFFFF);
+        scroll.setBackgroundColor(BG);
 
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
-        int pad = dp(20);
-        root.setPadding(pad, pad, pad, pad);
+        int pad = dp(16);
+        root.setPadding(pad, pad, pad, dp(24));
         scroll.addView(root, new ScrollView.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         TextView title = new TextView(this);
         title.setText("PowViz");
         title.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26);
-        title.setTextColor(0xFF111111);
+        title.setTextColor(TEXT);
         title.setTypeface(null, Typeface.BOLD);
         root.addView(title);
 
         TextView subtitle = new TextView(this);
         subtitle.setText("状态栏功率");
         subtitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
-        subtitle.setTextColor(0xFF999999);
-        subtitle.setPadding(0, dp(4), 0, dp(18));
+        subtitle.setTextColor(TEXT_GRAY);
+        subtitle.setPadding(0, dp(4), 0, dp(16));
         root.addView(subtitle);
 
         statusText = new TextView(this);
@@ -131,58 +141,76 @@ public class MainActivity extends Activity {
         statusText.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         statusText.setTypeface(Typeface.MONOSPACE);
         statusText.setTextColor(0xFF222222);
-        statusText.setPadding(dp(16), dp(14), dp(16), dp(14));
-        GradientDrawable card = new GradientDrawable();
-        card.setColor(0xFFFFFFFF);
-        card.setCornerRadius(dp(12));
-        card.setStroke(dp(1), 0xFFE8E8E8);
-        statusText.setBackground(card);
-        root.addView(statusText);
+        statusText.setPadding(dp(16), dp(16), dp(16), dp(16));
+        statusText.setBackground(cardBackground());
+        root.addView(statusText, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
-        addDivider(root, 20);
+        root.addView(sectionLabel("设置"));
 
+        LinearLayout settings = new LinearLayout(this);
+        settings.setOrientation(LinearLayout.VERTICAL);
+        settings.setBackground(cardBackground());
+
+        LinearLayout enableRow = new LinearLayout(this);
+        enableRow.setOrientation(LinearLayout.HORIZONTAL);
+        enableRow.setGravity(Gravity.CENTER_VERTICAL);
+        enableRow.setPadding(dp(16), dp(8), dp(16), dp(8));
+        TextView enableLabel = label("在状态栏显示");
+        enableRow.addView(enableLabel, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
         enableSwitch = new Switch(this);
-        enableSwitch.setText("在状态栏显示");
-        enableSwitch.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        enableSwitch.setTextColor(0xFF222222);
-        enableSwitch.setPadding(0, dp(16), 0, dp(12));
-        root.addView(enableSwitch);
+        enableRow.addView(enableSwitch);
+        settings.addView(enableRow);
+
+        settings.addView(divider());
 
         chargingOnly = new CheckBox(this);
         chargingOnly.setText("仅在充电时显示");
-        chargingOnly.setTextColor(0xFF222222);
-        root.addView(chargingOnly);
+        chargingOnly.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        chargingOnly.setTextColor(TEXT);
+        chargingOnly.setPadding(dp(12), dp(8), dp(16), dp(8));
+        settings.addView(chargingOnly);
+
+        settings.addView(divider());
 
         LinearLayout intervalRow = new LinearLayout(this);
         intervalRow.setOrientation(LinearLayout.HORIZONTAL);
         intervalRow.setGravity(Gravity.CENTER_VERTICAL);
-        intervalRow.setPadding(0, dp(18), 0, dp(2));
-
-        TextView intervalLabel = new TextView(this);
-        intervalLabel.setText("刷新间隔");
-        intervalLabel.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
-        intervalLabel.setTextColor(0xFF222222);
-        intervalRow.addView(intervalLabel, new LinearLayout.LayoutParams(
+        intervalRow.setPadding(dp(16), dp(14), dp(16), dp(0));
+        intervalRow.addView(label("刷新间隔"), new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
-
         intervalValue = new TextView(this);
         intervalValue.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
-        intervalValue.setTextColor(0xFF999999);
+        intervalValue.setTextColor(TEXT_GRAY);
         intervalRow.addView(intervalValue);
-
-        root.addView(intervalRow);
+        settings.addView(intervalRow);
 
         intervalBar = new SeekBar(this);
         intervalBar.setMax(9);
-        root.addView(intervalBar);
+        LinearLayout.LayoutParams barParams = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        barParams.setMargins(dp(8), dp(0), dp(8), dp(12));
+        settings.addView(intervalBar, barParams);
+
+        root.addView(settings);
+
+        root.addView(sectionLabel("关于"));
+
+        LinearLayout about = new LinearLayout(this);
+        about.setOrientation(LinearLayout.VERTICAL);
+        about.setBackground(cardBackground());
+        about.addView(appInfoRow());
+        about.addView(divider());
+        about.addView(githubRow());
+        root.addView(about);
 
         TextView footer = new TextView(this);
-        footer.setText("首次使用：在 LSPosed 管理器中启用「PowViz」模块，作用域选择「系统界面」，"
-                + "然后重启状态栏（或重启手机）生效。");
+        footer.setText("首次使用：在 LSPosed 中启用「PowViz」模块（作用域：系统界面），然后重启状态栏。");
         footer.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-        footer.setTextColor(0xFF999999);
+        footer.setTextColor(TEXT_GRAY);
         footer.setLineSpacing(0, 1.3f);
-        footer.setPadding(0, dp(22), 0, 0);
+        footer.setPadding(dp(4), dp(16), dp(4), 0);
         root.addView(footer);
 
         enableSwitch.setOnCheckedChangeListener((b, checked) -> {
@@ -224,13 +252,151 @@ public class MainActivity extends Activity {
         setContentView(scroll);
     }
 
-    private void addDivider(LinearLayout root, int topMarginDp) {
+    private View appInfoRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(14), dp(16), dp(14));
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_launcher);
+        GradientDrawable iconBg = new GradientDrawable();
+        iconBg.setColor(CARD);
+        iconBg.setCornerRadius(dp(12));
+        iconBg.setStroke(dp(1), 0xFFEDEDED);
+        icon.setBackground(iconBg);
+        icon.setClipToOutline(true);
+        icon.setPadding(dp(6), dp(6), dp(6), dp(6));
+        LinearLayout.LayoutParams iconParams = new LinearLayout.LayoutParams(dp(46), dp(46));
+        row.addView(icon, iconParams);
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(dp(12), 0, dp(8), 0);
+
+        TextView name = new TextView(this);
+        name.setText("PowViz");
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 17);
+        name.setTextColor(TEXT);
+        name.setTypeface(null, Typeface.BOLD);
+        texts.addView(name);
+
+        TextView version = new TextView(this);
+        version.setText(versionText());
+        version.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        version.setTextColor(TEXT_GRAY);
+        version.setPadding(0, dp(3), 0, 0);
+        texts.addView(version);
+
+        TextView desc = new TextView(this);
+        desc.setText("在状态栏显示实时功率");
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        desc.setTextColor(TEXT_GRAY);
+        desc.setPadding(0, dp(3), 0, 0);
+        texts.addView(desc);
+
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(chevron());
+        return row;
+    }
+
+    private View githubRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(dp(16), dp(14), dp(16), dp(14));
+        TypedValue ripple = new TypedValue();
+        if (getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true)
+                && ripple.resourceId != 0) {
+            row.setBackgroundResource(ripple.resourceId);
+        }
+
+        ImageView icon = new ImageView(this);
+        icon.setImageResource(R.drawable.ic_github);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(24), dp(24)));
+
+        LinearLayout texts = new LinearLayout(this);
+        texts.setOrientation(LinearLayout.VERTICAL);
+        texts.setPadding(dp(12), 0, dp(8), 0);
+
+        TextView name = new TextView(this);
+        name.setText("GitHub 源码");
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        name.setTextColor(TEXT);
+        texts.addView(name);
+
+        TextView desc = new TextView(this);
+        desc.setText("查看源码与更新，欢迎点个 Star");
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        desc.setTextColor(TEXT_GRAY);
+        desc.setPadding(0, dp(3), 0, 0);
+        texts.addView(desc);
+
+        row.addView(texts, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+        row.addView(chevron());
+
+        row.setOnClickListener(v -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(REPO_URL)));
+            } catch (Throwable ignored) {
+            }
+        });
+        return row;
+    }
+
+    private TextView chevron() {
+        TextView view = new TextView(this);
+        view.setText("›");
+        view.setTextSize(TypedValue.COMPLEX_UNIT_SP, 22);
+        view.setTextColor(0xFFC8C8C8);
+        view.setGravity(Gravity.CENTER_VERTICAL);
+        return view;
+    }
+
+    private String versionText() {
+        try {
+            PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            long code = Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+            return "版本 " + info.versionName + " · " + code;
+        } catch (Throwable t) {
+            return "版本 1.0.0 · 1";
+        }
+    }
+
+    private TextView sectionLabel(String text) {
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
+        label.setTextColor(TEXT_GRAY);
+        label.setPadding(dp(4), dp(20), 0, dp(8));
+        return label;
+    }
+
+    private TextView label(String text) {
+        TextView label = new TextView(this);
+        label.setText(text);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        label.setTextColor(TEXT);
+        return label;
+    }
+
+    private View divider() {
         View divider = new View(this);
-        divider.setBackgroundColor(0xFFF0F0F0);
+        divider.setBackgroundColor(LINE);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, dp(1));
-        lp.topMargin = dp(topMarginDp);
-        root.addView(divider, lp);
+        lp.setMargins(dp(16), 0, dp(16), 0);
+        divider.setLayoutParams(lp);
+        return divider;
+    }
+
+    private GradientDrawable cardBackground() {
+        GradientDrawable background = new GradientDrawable();
+        background.setColor(CARD);
+        background.setCornerRadius(dp(16));
+        return background;
     }
 
     private void syncUi() {
